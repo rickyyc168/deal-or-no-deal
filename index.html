@@ -1,0 +1,1768 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Deal or No Deal · 一掷千金</title>
+<style>
+:root {
+  --bg: #0a0e27;
+  --gold: #ffd700;
+  --gold-dim: #b8960f;
+  --red: #e63946;
+  --green: #2ecc71;
+  --blue: #3498db;
+  --purple: #9b59b6;
+  --case-bg: #1a1f4e;
+  --case-hover: #2a3070;
+  --case-opened: #2c2c2c;
+  --panel-bg: rgba(15,20,50,0.85);
+  --text: #eee;
+  --text-dim: #8899bb;
+}
+* { margin:0; padding:0; box-sizing:border-box; }
+body {
+  font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  min-height: 100vh;
+  overflow-x: hidden;
+}
+/* ── Layout ── */
+.app {
+  display: grid;
+  grid-template-columns: 220px 1fr 320px;
+  grid-template-rows: auto 1fr;
+  gap: 16px;
+  padding: 16px;
+  max-width: 1400px;
+  margin: 0 auto;
+  min-height: 100vh;
+}
+.header {
+  grid-column: 1 / -1;
+  text-align: center;
+  padding: 12px 0;
+}
+.header h1 {
+  font-size: 2.2rem;
+  background: linear-gradient(135deg, var(--gold), #fff8dc, var(--gold));
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  text-shadow: none;
+  letter-spacing: 3px;
+}
+.header .subtitle { color: var(--text-dim); font-size: 0.95rem; margin-top: 4px; }
+
+/* ── Prize List (left) ── */
+.prize-list {
+  background: var(--panel-bg);
+  border-radius: 12px;
+  padding: 12px;
+  overflow-y: auto;
+  max-height: calc(100vh - 120px);
+  border: 1px solid rgba(255,215,0,0.15);
+}
+.prize-list h3 {
+  text-align: center;
+  color: var(--gold);
+  margin-bottom: 8px;
+  font-size: 1rem;
+}
+.prize-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 5px 10px;
+  margin: 3px 0;
+  border-radius: 6px;
+  font-size: 0.9rem;
+  font-weight: 600;
+  transition: all 0.4s;
+}
+.prize-item.high { background: rgba(255,215,0,0.12); color: var(--gold); }
+.prize-item.mid { background: rgba(52,152,219,0.1); color: var(--blue); }
+.prize-item.low { background: rgba(255,255,255,0.04); color: var(--text-dim); }
+.prize-item.eliminated {
+  text-decoration: line-through;
+  opacity: 0.3;
+  background: transparent !important;
+}
+.prize-item .pi-val { font-family: 'Courier New', monospace; }
+.prize-item .pi-case {
+  font-size: 0.7rem;
+  background: rgba(255,255,255,0.1);
+  padding: 1px 6px;
+  border-radius: 10px;
+}
+
+/* ── Center: Cases + Game Info ── */
+.center {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.game-info {
+  background: var(--panel-bg);
+  border-radius: 12px;
+  padding: 16px 24px;
+  text-align: center;
+  border: 1px solid rgba(255,215,0,0.15);
+}
+.game-info .round-label {
+  font-size: 1.1rem;
+  color: var(--gold);
+  font-weight: 700;
+}
+.game-info .round-detail {
+  color: var(--text-dim);
+  font-size: 0.9rem;
+  margin-top: 4px;
+}
+.game-info .phase-label {
+  display: inline-block;
+  margin-top: 8px;
+  padding: 4px 16px;
+  border-radius: 20px;
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+.phase-select { background: var(--purple); }
+.phase-open { background: var(--blue); }
+.phase-final { background: var(--red); }
+.phase-end { background: var(--green); }
+
+.cases-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(90px, 1fr));
+  gap: 10px;
+  flex: 1;
+}
+.case-btn {
+  position: relative;
+  aspect-ratio: 1.15;
+  border: 3px solid #a0a0a0;
+  border-radius: 14px;
+  background: linear-gradient(145deg, #d0d0d0 0%, #a8a8a8 50%, #909090 100%);
+  color: #1a1a2e;
+  font-size: 1.5rem;
+  font-weight: 900;
+  cursor: pointer;
+  transition: all 0.3s;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  user-select: none;
+  box-shadow: 0 3px 10px rgba(0,0,0,0.4), inset 0 1px 0 rgba(255,255,255,0.3);
+}
+.case-btn:hover:not(.opened):not(.disabled) {
+  background: linear-gradient(145deg, #e8e8e8 0%, #c0c0c0 50%, #a8a8a8 100%);
+  border-color: var(--gold);
+  transform: translateY(-4px);
+  box-shadow: 0 8px 25px rgba(255,215,0,0.3), inset 0 1px 0 rgba(255,255,255,0.4);
+}
+.case-btn.mine {
+  border-color: var(--gold);
+  background: linear-gradient(145deg, #ffd700 0%, #daa520 50%, #b8860b 100%);
+  color: #1a1a2e;
+  box-shadow: 0 0 25px rgba(255,215,0,0.4), inset 0 1px 0 rgba(255,255,255,0.3);
+}
+.case-btn.mine::after {
+  content: '★';
+  position: absolute;
+  top: 4px;
+  right: 6px;
+  font-size: 0.7rem;
+  color: #1a1a2e;
+  opacity: 0.6;
+}
+.case-btn.opened {
+  background: #1a1a2e;
+  border-color: #333;
+  color: #555;
+  cursor: default;
+  opacity: 0.5;
+  box-shadow: none;
+}
+.case-btn.opened .case-prize {
+  font-size: 0.65rem;
+  color: var(--red);
+  font-weight: 700;
+}
+.case-btn.disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+.case-btn .case-num { font-size: 0.65rem; opacity: 0.5; }
+.case-btn .case-prize { font-size: 0.6rem; }
+
+/* ── Right Panel ── */
+.right-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.banker-box {
+  background: var(--panel-bg);
+  border: 1px solid rgba(230,57,70,0.3);
+  border-radius: 12px;
+  padding: 20px;
+  text-align: center;
+}
+.banker-box h3 { color: var(--red); margin-bottom: 8px; font-size: 1rem; }
+.banker-box .offer-amount {
+  font-size: 2rem;
+  font-weight: 800;
+  color: var(--gold);
+  font-family: 'Courier New', monospace;
+  margin: 12px 0;
+}
+.banker-box .offer-label { color: var(--text-dim); font-size: 0.85rem; }
+.banker-box .ev-info {
+  margin-top: 8px;
+  font-size: 0.8rem;
+  color: var(--text-dim);
+  border-top: 1px solid rgba(255,255,255,0.08);
+  padding-top: 8px;
+}
+.banker-box .ev-info span { color: var(--blue); font-weight: 600; }
+
+.action-btns {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.btn {
+  padding: 14px;
+  border: none;
+  border-radius: 10px;
+  font-size: 1.1rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.2s;
+  text-transform: uppercase;
+  letter-spacing: 2px;
+}
+.btn:disabled { opacity: 0.3; cursor: not-allowed; }
+.btn-deal {
+  background: linear-gradient(135deg, #27ae60, #2ecc71);
+  color: #fff;
+}
+.btn-deal:hover:not(:disabled) { transform: scale(1.03); box-shadow: 0 4px 15px rgba(46,204,113,0.4); }
+.btn-nodeal {
+  background: linear-gradient(135deg, #c0392b, #e63946);
+  color: #fff;
+}
+.btn-nodeal:hover:not(:disabled) { transform: scale(1.03); box-shadow: 0 4px 15px rgba(230,57,70,0.4); }
+.btn-haggle {
+  background: linear-gradient(135deg, #2980b9, #3498db);
+  color: #fff;
+}
+.btn-haggle:hover:not(:disabled) { transform: scale(1.03); box-shadow: 0 4px 15px rgba(52,152,219,0.4); }
+.btn-take {
+  background: linear-gradient(135deg, #f39c12, #ffd700);
+  color: #111;
+}
+.btn-take:hover:not(:disabled) { transform: scale(1.03); }
+.btn-switch {
+  background: linear-gradient(135deg, #8e44ad, #9b59b6);
+  color: #fff;
+}
+.btn-switch:hover:not(:disabled) { transform: scale(1.03); }
+
+/* ── Modal ── */
+.modal-overlay {
+  display: none;
+  position: fixed;
+  inset: 0;
+  background: rgba(0,0,0,0.8);
+  z-index: 1000;
+  align-items: center;
+  justify-content: center;
+}
+.modal-overlay.active { display: flex; }
+.modal {
+  background: linear-gradient(135deg, #1a1f4e, #0f1438);
+  border: 2px solid var(--gold);
+  border-radius: 16px;
+  padding: 32px;
+  max-width: 480px;
+  width: 90%;
+  text-align: center;
+  animation: modalIn 0.3s ease;
+}
+@keyframes modalIn { from { transform: scale(0.8); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+.modal h2 { color: var(--gold); margin-bottom: 16px; }
+.modal p { margin-bottom: 12px; line-height: 1.6; }
+.modal input {
+  width: 100%;
+  padding: 12px;
+  border-radius: 8px;
+  border: 2px solid var(--gold-dim);
+  background: rgba(0,0,0,0.4);
+  color: var(--gold);
+  font-size: 1.2rem;
+  text-align: center;
+  font-weight: 700;
+  margin: 12px 0;
+}
+.modal input:focus { outline: none; border-color: var(--gold); }
+.modal .modal-btns { display: flex; gap: 10px; margin-top: 16px; }
+.modal .modal-btns .btn { flex: 1; padding: 12px; font-size: 0.95rem; }
+
+/* ── Result ── */
+.result-box {
+  background: var(--panel-bg);
+  border: 1px solid rgba(255,215,0,0.3);
+  border-radius: 12px;
+  padding: 16px;
+}
+.result-box h3 { color: var(--gold); text-align: center; margin-bottom: 10px; }
+.result-row {
+  display: flex;
+  justify-content: space-between;
+  padding: 6px 0;
+  border-bottom: 1px solid rgba(255,255,255,0.05);
+  font-size: 0.85rem;
+}
+.result-row .label { color: var(--text-dim); }
+.result-row .val { font-weight: 700; font-family: 'Courier New', monospace; }
+.result-row .val.win { color: var(--green); }
+.result-row .val.lose { color: var(--red); }
+
+/* ── Animations ── */
+@keyframes caseOpen {
+  0% { transform: rotateY(0); }
+  50% { transform: rotateY(90deg); }
+  100% { transform: rotateY(0); }
+}
+.case-opening { animation: caseOpen 0.6s ease; }
+
+@keyframes flash { 0%,100% { opacity:1; } 50% { opacity:0.5; } }
+.flashing { animation: flash 0.5s ease 3; }
+
+/* ── Message Bar ── */
+.msg-bar {
+  grid-column: 1 / -1;
+  background: linear-gradient(90deg, rgba(255,215,0,0.1), transparent);
+  border-left: 4px solid var(--gold);
+  padding: 12px 20px;
+  border-radius: 0 8px 8px 0;
+  font-size: 0.95rem;
+  min-height: 48px;
+  display: flex;
+  align-items: center;
+}
+
+/* ── Responsive ── */
+@media (max-width: 1024px) {
+  .app { grid-template-columns: 1fr; }
+  .prize-list { max-height: 200px; }
+  .prize-list .prize-items { display: flex; flex-wrap: wrap; gap: 4px; }
+  .right-panel { order: 3; }
+}
+
+/* ── Scrollbar ── */
+::-webkit-scrollbar { width: 6px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: rgba(255,215,0,0.3); border-radius: 3px; }
+
+/* ── Endgame Summary ── */
+.endgame-summary {
+  background: var(--panel-bg);
+  border: 2px solid var(--gold);
+  border-radius: 16px;
+  padding: 24px;
+  text-align: center;
+}
+.endgame-summary h2 { color: var(--gold); font-size: 1.6rem; margin-bottom: 16px; }
+.endgame-summary .big-number {
+  font-size: 2.8rem;
+  font-weight: 800;
+  color: var(--green);
+  font-family: 'Courier New', monospace;
+  margin: 12px 0;
+}
+.endgame-summary .compare {
+  font-size: 1rem;
+  color: var(--text-dim);
+  margin-top: 8px;
+}
+.endgame-summary .compare span { color: var(--gold); font-weight: 700; }
+.new-game-btn {
+  margin-top: 20px;
+  padding: 14px 40px;
+  font-size: 1.1rem;
+}
+
+/* ── Confetti (simple) ── */
+.confetti-piece {
+  position: fixed;
+  width: 10px;
+  height: 10px;
+  z-index: 9999;
+  pointer-events: none;
+  animation: confettiFall 3s ease-in forwards;
+}
+@keyframes confettiFall {
+  0% { transform: translateY(-20px) rotate(0deg); opacity: 1; }
+  100% { transform: translateY(100vh) rotate(720deg); opacity: 0; }
+}
+
+/* ── Sound Toggle ── */
+.sound-toggle {
+  position: fixed;
+  top: 16px;
+  right: 16px;
+  z-index: 100;
+  background: var(--panel-bg);
+  border: 1px solid rgba(255,215,0,0.3);
+  border-radius: 50%;
+  width: 48px;
+  height: 48px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  font-size: 1.4rem;
+  transition: all 0.3s;
+  color: var(--gold);
+}
+.sound-toggle:hover {
+  border-color: var(--gold);
+  box-shadow: 0 0 15px rgba(255,215,0,0.3);
+}
+.sound-toggle.muted { opacity: 0.4; }
+
+/* ── My Case Display ── */
+.my-case-display {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  padding: 10px 24px;
+  background: linear-gradient(90deg, rgba(255,215,0,0.08), rgba(255,215,0,0.15), rgba(255,215,0,0.08));
+  border: 1px solid rgba(255,215,0,0.25);
+  border-radius: 12px;
+}
+.my-case-label {
+  font-size: 0.9rem;
+  color: var(--text-dim);
+  font-weight: 600;
+}
+.my-case-number {
+  font-size: 1.8rem;
+  font-weight: 900;
+  color: var(--gold);
+  background: linear-gradient(145deg, #ffd700, #daa520);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  letter-spacing: 2px;
+}
+
+/* ── Round Counter Badge ── */
+.round-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 8px;
+  padding: 6px 16px;
+  background: rgba(255,215,0,0.12);
+  border: 1px solid rgba(255,215,0,0.25);
+  border-radius: 20px;
+  font-size: 0.85rem;
+  color: var(--gold);
+  font-weight: 700;
+}
+.round-badge .badge-count {
+  background: var(--gold);
+  color: #1a1a2e;
+  border-radius: 50%;
+  width: 24px;
+  height: 24px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.8rem;
+  font-weight: 900;
+}
+
+/* ── Audio Visualizer Bar ── */
+.audio-viz {
+  position: fixed;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  height: 3px;
+  background: linear-gradient(90deg, var(--red), var(--gold), var(--green), var(--blue), var(--purple));
+  opacity: 0;
+  transition: opacity 0.5s;
+  z-index: 100;
+}
+.audio-viz.active { opacity: 0.6; }
+</style>
+</head>
+<body>
+<div class="app" id="app">
+  <!-- Header -->
+  <div class="header">
+    <h1>DEAL OR NO DEAL</h1>
+    <div class="subtitle">一掷千金 · 你敢接受银行家的报价吗？</div>
+  </div>
+
+  <!-- Sound Toggle -->
+  <div class="sound-toggle" id="soundToggle" onclick="toggleSound()">🔊</div>
+  <div class="audio-viz" id="audioViz"></div>
+
+  <!-- My Case Display (shows after selection) -->
+  <div class="my-case-display" id="myCaseDisplay" style="display:none">
+    <div class="my-case-label">你的私人宝箱</div>
+    <div class="my-case-number" id="myCaseNumber">#0</div>
+  </div>
+
+  <!-- Message Bar -->
+  <div class="msg-bar" id="msgBar">请选择你的幸运宝箱（1–26号）</div>
+
+  <!-- Left: Prize List -->
+  <div class="prize-list" id="prizeList">
+    <h3>💰 奖金清单</h3>
+    <div id="prizeItems"></div>
+  </div>
+
+  <!-- Center: Cases + Info -->
+  <div class="center">
+    <div class="game-info" id="gameInfo">
+      <div class="round-label" id="roundLabel">选择阶段</div>
+      <div class="round-detail" id="roundDetail">点击一个箱子作为你的私人宝箱</div>
+      <div class="phase-label phase-select" id="phaseLabel">选箱</div>
+    </div>
+    <div class="cases-grid" id="casesGrid"></div>
+  </div>
+
+  <!-- Right: Banker + Actions -->
+  <div class="right-panel" id="rightPanel">
+    <div class="banker-box" id="bankerBox" style="display:none">
+      <h3>🏦 银行家来电</h3>
+      <div class="offer-label">银行家报价</div>
+      <div class="offer-amount" id="offerAmount">$0</div>
+      <div class="ev-info">
+        剩余奖金期望值: <span id="evValue">$0</span><br>
+        报价折扣: <span id="discountPct">0%</span>
+      </div>
+    </div>
+    <div class="action-btns" id="actionBtns">
+      <!-- filled dynamically -->
+    </div>
+    <div class="result-box" id="resultBox" style="display:none">
+      <h3>📊 本局结算</h3>
+      <div id="resultContent"></div>
+    </div>
+  </div>
+</div>
+
+<!-- Modal -->
+<div class="modal-overlay" id="modalOverlay">
+  <div class="modal" id="modal">
+    <h2 id="modalTitle">议价</h2>
+    <p id="modalMsg"></p>
+    <input type="text" id="modalInput" placeholder="$ 输入你的报价" />
+    <div class="modal-btns" id="modalBtns"></div>
+  </div>
+</div>
+
+<script>
+// ════════════════════════════════════════
+// AUDIO ENGINE (Web Audio API - Deal or No Deal TV Show Style)
+// ════════════════════════════════════════
+class AudioEngine {
+  constructor() {
+    this.ctx = null;
+    this.masterGain = null;
+    this.muted = false;
+    this.initialized = false;
+    this.currentBgm = null;
+    this.heartbeatInterval = null;
+    this.visualizerInterval = null;
+    this.analyser = null;
+    this.bgmNodes = [];
+    this.bgmIntervals = [];
+  }
+
+  init() {
+    if (this.initialized) return;
+    this.ctx = new (window.AudioContext || window.webkitAudioContext)();
+    this.masterGain = this.ctx.createGain();
+    this.masterGain.gain.value = 0.5;
+    this.masterGain.connect(this.ctx.destination);
+    this.analyser = this.ctx.createAnalyser();
+    this.analyser.fftSize = 64;
+    this.analyser.connect(this.masterGain);
+    this.initialized = true;
+    this.startVisualizer();
+  }
+
+  resume() {
+    if (this.ctx && this.ctx.state === 'suspended') this.ctx.resume();
+  }
+
+  toggleMute() {
+    this.muted = !this.muted;
+    if (this.masterGain) this.masterGain.gain.setTargetAtTime(this.muted ? 0 : 0.5, this.ctx.currentTime, 0.1);
+    return this.muted;
+  }
+
+  _noise(vol, dur, startT, dest) {
+    const bufSize = this.ctx.sampleRate * dur;
+    const buf = this.ctx.createBuffer(1, bufSize, this.ctx.sampleRate);
+    const data = buf.getChannelData(0);
+    for (let i = 0; i < bufSize; i++) data[i] = (Math.random() * 2 - 1);
+    const src = this.ctx.createBufferSource();
+    const g = this.ctx.createGain();
+    src.buffer = buf;
+    g.gain.setValueAtTime(vol, startT);
+    g.gain.exponentialRampToValueAtTime(0.001, startT + dur);
+    src.connect(g); g.connect(dest || this.analyser);
+    src.start(startT);
+  }
+
+  // ── SFX: Case Click — metallic latch ──
+  playCaseClick() {
+    this.init(); this.resume();
+    const t = this.ctx.currentTime;
+    this._noise(0.2, 0.04, t);
+    this._noise(0.15, 0.03, t + 0.05);
+    const osc = this.ctx.createOscillator();
+    const g = this.ctx.createGain();
+    osc.type = 'square';
+    osc.frequency.setValueAtTime(2500, t);
+    osc.frequency.exponentialRampToValueAtTime(800, t + 0.03);
+    g.gain.setValueAtTime(0.12, t);
+    g.gain.exponentialRampToValueAtTime(0.001, t + 0.06);
+    osc.connect(g); g.connect(this.analyser);
+    osc.start(t); osc.stop(t + 0.07);
+    const spring = this.ctx.createOscillator();
+    const sg = this.ctx.createGain();
+    spring.type = 'sine';
+    spring.frequency.setValueAtTime(1800, t + 0.05);
+    spring.frequency.exponentialRampToValueAtTime(400, t + 0.12);
+    sg.gain.setValueAtTime(0.08, t + 0.05);
+    sg.gain.exponentialRampToValueAtTime(0.001, t + 0.15);
+    spring.connect(sg); sg.connect(this.analyser);
+    spring.start(t + 0.05); spring.stop(t + 0.16);
+  }
+
+  // ── SFX: Case Reveal — dramatic whoosh + impact ──
+  playCaseReveal() {
+    this.init(); this.resume();
+    const t = this.ctx.currentTime;
+    // Whoosh: rising filtered noise
+    const noiseLen = 0.4;
+    const bufSize = this.ctx.sampleRate * noiseLen;
+    const buf = this.ctx.createBuffer(1, bufSize, this.ctx.sampleRate);
+    const data = buf.getChannelData(0);
+    for (let i = 0; i < bufSize; i++) data[i] = Math.random() * 2 - 1;
+    const nSrc = this.ctx.createBufferSource();
+    nSrc.buffer = buf;
+    const nFilter = this.ctx.createBiquadFilter();
+    nFilter.type = 'bandpass';
+    nFilter.frequency.setValueAtTime(300, t);
+    nFilter.frequency.exponentialRampToValueAtTime(4000, t + 0.25);
+    nFilter.Q.value = 2;
+    const nGain = this.ctx.createGain();
+    nGain.gain.setValueAtTime(0, t);
+    nGain.gain.linearRampToValueAtTime(0.15, t + 0.1);
+    nGain.gain.exponentialRampToValueAtTime(0.001, t + 0.4);
+    nSrc.connect(nFilter); nFilter.connect(nGain); nGain.connect(this.analyser);
+    nSrc.start(t);
+    // Impact hit
+    const hit = this.ctx.createOscillator();
+    const hg = this.ctx.createGain();
+    hit.type = 'sine';
+    hit.frequency.setValueAtTime(150, t + 0.2);
+    hit.frequency.exponentialRampToValueAtTime(40, t + 0.5);
+    hg.gain.setValueAtTime(0.25, t + 0.2);
+    hg.gain.exponentialRampToValueAtTime(0.001, t + 0.6);
+    hit.connect(hg); hg.connect(this.analyser);
+    hit.start(t + 0.2); hit.stop(t + 0.65);
+    // Shimmer sweep
+    const shimmer = this.ctx.createOscillator();
+    const shg = this.ctx.createGain();
+    shimmer.type = 'sawtooth';
+    shimmer.frequency.setValueAtTime(200, t + 0.15);
+    shimmer.frequency.exponentialRampToValueAtTime(1500, t + 0.35);
+    shimmer.frequency.exponentialRampToValueAtTime(600, t + 0.55);
+    shg.gain.setValueAtTime(0, t + 0.15);
+    shg.gain.linearRampToValueAtTime(0.06, t + 0.2);
+    shg.gain.exponentialRampToValueAtTime(0.001, t + 0.6);
+    const shF = this.ctx.createBiquadFilter();
+    shF.type = 'lowpass'; shF.frequency.value = 2000; shF.Q.value = 1;
+    shimmer.connect(shF); shF.connect(shg); shg.connect(this.analyser);
+    shimmer.start(t + 0.15); shimmer.stop(t + 0.65);
+  }
+
+  // ── SFX: Big Money (>100k) — orchestral hit + choir ──
+  playBigMoney() {
+    this.init(); this.resume();
+    const t = this.ctx.currentTime;
+    [130.81, 196.0, 261.63, 523.25].forEach((freq, i) => {
+      const osc = this.ctx.createOscillator();
+      const g = this.ctx.createGain();
+      osc.type = i < 2 ? 'sawtooth' : 'triangle';
+      osc.frequency.value = freq;
+      g.gain.setValueAtTime(0, t);
+      g.gain.linearRampToValueAtTime(i < 2 ? 0.14 : 0.1, t + 0.03);
+      g.gain.setValueAtTime(i < 2 ? 0.14 : 0.1, t + 0.08);
+      g.gain.exponentialRampToValueAtTime(0.001, t + 1.2);
+      const f = this.ctx.createBiquadFilter();
+      f.type = 'lowpass'; f.frequency.value = i < 2 ? 800 : 2000;
+      osc.connect(f); f.connect(g); g.connect(this.analyser);
+      osc.start(t); osc.stop(t + 1.3);
+    });
+    [523.25, 659.25, 783.99, 1046.50, 1318.51].forEach((freq, i) => {
+      const osc = this.ctx.createOscillator();
+      const g = this.ctx.createGain();
+      osc.type = 'sine';
+      const st = t + 0.15 + i * 0.06;
+      osc.frequency.value = freq;
+      g.gain.setValueAtTime(0, st);
+      g.gain.linearRampToValueAtTime(0.08, st + 0.03);
+      g.gain.setValueAtTime(0.08, st + 0.15);
+      g.gain.exponentialRampToValueAtTime(0.001, st + 0.8);
+      osc.connect(g); g.connect(this.analyser);
+      osc.start(st); osc.stop(st + 0.85);
+    });
+    this._noise(0.04, 0.8, t + 0.1);
+  }
+
+  // ── SFX: Mid Money — bell ding ──
+  playMidMoney() {
+    this.init(); this.resume();
+    const t = this.ctx.currentTime;
+    [880, 1318.51].forEach((freq, i) => {
+      const osc = this.ctx.createOscillator();
+      const g = this.ctx.createGain();
+      osc.type = 'sine'; osc.frequency.value = freq;
+      const st = t + i * 0.05;
+      g.gain.setValueAtTime(0, st);
+      g.gain.linearRampToValueAtTime(i === 0 ? 0.1 : 0.05, st + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.001, st + 0.4);
+      osc.connect(g); g.connect(this.analyser);
+      osc.start(st); osc.stop(st + 0.45);
+    });
+  }
+
+  // ── SFX: Low Money — sad trombone ──
+  playLowMoney() {
+    this.init(); this.resume();
+    const t = this.ctx.currentTime;
+    const osc = this.ctx.createOscillator();
+    const g = this.ctx.createGain();
+    const f = this.ctx.createBiquadFilter();
+    osc.type = 'sawtooth';
+    f.type = 'lowpass'; f.frequency.value = 1200; f.Q.value = 2;
+    osc.frequency.setValueAtTime(440, t);
+    osc.frequency.linearRampToValueAtTime(350, t + 0.2);
+    osc.frequency.linearRampToValueAtTime(280, t + 0.5);
+    osc.frequency.linearRampToValueAtTime(200, t + 0.8);
+    g.gain.setValueAtTime(0, t);
+    g.gain.linearRampToValueAtTime(0.12, t + 0.05);
+    g.gain.setValueAtTime(0.12, t + 0.4);
+    g.gain.exponentialRampToValueAtTime(0.001, t + 0.9);
+    osc.connect(f); f.connect(g); g.connect(this.analyser);
+    osc.start(t); osc.stop(t + 1.0);
+    const osc2 = this.ctx.createOscillator();
+    const g2 = this.ctx.createGain();
+    osc2.type = 'triangle';
+    osc2.frequency.setValueAtTime(466.16, t + 0.1);
+    osc2.frequency.linearRampToValueAtTime(207.65, t + 0.8);
+    g2.gain.setValueAtTime(0, t + 0.1);
+    g2.gain.linearRampToValueAtTime(0.06, t + 0.15);
+    g2.gain.exponentialRampToValueAtTime(0.001, t + 0.9);
+    osc2.connect(g2); g2.connect(this.analyser);
+    osc2.start(t + 0.1); osc2.stop(t + 1.0);
+  }
+
+  // ── BGM: Tension — heartbeat + strings ──
+  startBgmTension() {
+    this.init(); this.resume(); this.stopBgm();
+    const pulseLoop = () => {
+      if (!this.ctx || this.currentBgm !== 'tension') return;
+      const t = this.ctx.currentTime;
+      [0, 0.25].forEach(offset => {
+        const osc = this.ctx.createOscillator();
+        const g = this.ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(55, t + offset);
+        osc.frequency.exponentialRampToValueAtTime(30, t + offset + 0.25);
+        g.gain.setValueAtTime(0.18, t + offset);
+        g.gain.exponentialRampToValueAtTime(0.001, t + offset + 0.3);
+        osc.connect(g); g.connect(this.analyser);
+        osc.start(t + offset); osc.stop(t + offset + 0.35);
+      });
+    };
+    pulseLoop();
+    this.heartbeatInterval = setInterval(pulseLoop, 1100);
+    const filter = this.ctx.createBiquadFilter();
+    filter.type = 'lowpass'; filter.frequency.value = 500; filter.Q.value = 2;
+    const padGain = this.ctx.createGain();
+    padGain.gain.value = 0.08;
+    filter.connect(padGain); padGain.connect(this.analyser);
+    [130.81, 155.56, 185.0, 233.08].forEach((freq, i) => {
+      const osc = this.ctx.createOscillator();
+      osc.type = 'sawtooth'; osc.frequency.value = freq;
+      const lfo = this.ctx.createOscillator();
+      const lfoG = this.ctx.createGain();
+      lfo.frequency.value = 0.1 + i * 0.07; lfoG.gain.value = 2;
+      lfo.connect(lfoG); lfoG.connect(osc.frequency);
+      lfo.start(); osc.start();
+      osc.connect(filter);
+      this.bgmNodes.push(osc, lfo, lfoG);
+    });
+    filter.frequency.linearRampToValueAtTime(1800, this.ctx.currentTime + 120);
+    const stingLoop = setInterval(() => {
+      if (!this.ctx || this.currentBgm !== 'tension') return;
+      const t = this.ctx.currentTime;
+      const stab = this.ctx.createOscillator();
+      const sg = this.ctx.createGain();
+      stab.type = 'sawtooth';
+      stab.frequency.value = 185 + Math.random() * 50;
+      sg.gain.setValueAtTime(0.05, t);
+      sg.gain.exponentialRampToValueAtTime(0.001, t + 0.3);
+      stab.connect(sg); sg.connect(this.analyser);
+      stab.start(t); stab.stop(t + 0.35);
+    }, 4000 + Math.random() * 3000);
+    this.bgmNodes.push(padGain, filter);
+    this.bgmIntervals.push(stingLoop);
+    this.currentBgm = 'tension';
+  }
+
+  // ── BGM: Banker Call — phone ring + dark drone ──
+  playBankerCall() {
+    this.init(); this.resume(); this.stopBgm();
+    const t = this.ctx.currentTime;
+    // Dual-tone phone ring bursts
+    for (let burst = 0; burst < 3; burst++) {
+      const burstStart = t + burst * 0.8;
+      [440, 480].forEach(freq => {
+        const osc = this.ctx.createOscillator();
+        const g = this.ctx.createGain();
+        osc.type = 'sine'; osc.frequency.value = freq;
+        g.gain.setValueAtTime(0, burstStart);
+        g.gain.linearRampToValueAtTime(0.1, burstStart + 0.02);
+        g.gain.setValueAtTime(0.1, burstStart + 0.15);
+        g.gain.setValueAtTime(0, burstStart + 0.2);
+        g.gain.linearRampToValueAtTime(0.1, burstStart + 0.22);
+        g.gain.setValueAtTime(0.1, burstStart + 0.37);
+        g.gain.setValueAtTime(0, burstStart + 0.4);
+        osc.connect(g); g.connect(this.analyser);
+        osc.start(burstStart); osc.stop(burstStart + 0.45);
+        this.bgmNodes.push(osc, g);
+      });
+    }
+    // Dark atmospheric drone after ring
+    setTimeout(() => {
+      if (this.currentBgm !== 'banker') return;
+      [55, 82.41, 110].forEach((freq, i) => {
+        const osc = this.ctx.createOscillator();
+        const g = this.ctx.createGain();
+        const f = this.ctx.createBiquadFilter();
+        osc.type = 'sawtooth'; osc.frequency.value = freq;
+        f.type = 'lowpass'; f.frequency.value = 300; f.Q.value = 3;
+        g.gain.value = 0.06 + i * 0.02;
+        const lfo = this.ctx.createOscillator();
+        const lfoG = this.ctx.createGain();
+        lfo.frequency.value = 0.3 + i * 0.15; lfoG.gain.value = 1.5;
+        lfo.connect(lfoG); lfoG.connect(osc.frequency);
+        lfo.start();
+        osc.connect(f); f.connect(g); g.connect(this.analyser);
+        osc.start();
+        this.bgmNodes.push(osc, g, f, lfo, lfoG);
+      });
+      const whistle = this.ctx.createOscillator();
+      const wg = this.ctx.createGain();
+      const wf = this.ctx.createBiquadFilter();
+      whistle.type = 'sine'; whistle.frequency.value = 800;
+      wf.type = 'bandpass'; wf.frequency.value = 800; wf.Q.value = 10;
+      wg.gain.value = 0.02;
+      const wLfo = this.ctx.createOscillator();
+      const wLfoG = this.ctx.createGain();
+      wLfo.frequency.value = 0.1; wLfoG.gain.value = 50;
+      wLfo.connect(wLfoG); wLfoG.connect(whistle.frequency);
+      wLfo.start();
+      whistle.connect(wf); wf.connect(wg); wg.connect(this.analyser);
+      whistle.start();
+      this.bgmNodes.push(whistle, wg, wf, wLfo, wLfoG);
+    }, 2800);
+    this.currentBgm = 'banker';
+  }
+
+  // ── BGM: Final Decision — epic dramatic build ──
+  startBgmFinal() {
+    this.init(); this.resume(); this.stopBgm();
+    const pulseLoop = () => {
+      if (!this.ctx || this.currentBgm !== 'final') return;
+      const t = this.ctx.currentTime;
+      [0, 0.18].forEach(offset => {
+        const osc = this.ctx.createOscillator();
+        const g = this.ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(60, t + offset);
+        osc.frequency.exponentialRampToValueAtTime(30, t + offset + 0.2);
+        g.gain.setValueAtTime(0.2, t + offset);
+        g.gain.exponentialRampToValueAtTime(0.001, t + offset + 0.25);
+        osc.connect(g); g.connect(this.analyser);
+        osc.start(t + offset); osc.stop(t + offset + 0.3);
+      });
+    };
+    pulseLoop();
+    this.heartbeatInterval = setInterval(pulseLoop, 650);
+    const filter = this.ctx.createBiquadFilter();
+    filter.type = 'lowpass'; filter.frequency.value = 700; filter.Q.value = 3;
+    const padGain = this.ctx.createGain();
+    padGain.gain.value = 0.12;
+    filter.connect(padGain); padGain.connect(this.analyser);
+    [130.81, 155.56, 196.0, 261.63, 311.13, 392.0].forEach((freq, i) => {
+      const osc = this.ctx.createOscillator();
+      osc.type = i < 3 ? 'sawtooth' : 'triangle';
+      osc.frequency.value = freq;
+      const lfo = this.ctx.createOscillator();
+      const lfoG = this.ctx.createGain();
+      lfo.frequency.value = 0.15 + i * 0.05; lfoG.gain.value = 3;
+      lfo.connect(lfoG); lfoG.connect(osc.frequency);
+      lfo.start(); osc.start();
+      osc.connect(filter);
+      this.bgmNodes.push(osc, lfo, lfoG);
+    });
+    filter.frequency.linearRampToValueAtTime(3500, this.ctx.currentTime + 60);
+    const riser = this.ctx.createOscillator();
+    const rg = this.ctx.createGain();
+    riser.type = 'sawtooth';
+    riser.frequency.setValueAtTime(80, this.ctx.currentTime);
+    riser.frequency.exponentialRampToValueAtTime(600, this.ctx.currentTime + 60);
+    rg.gain.value = 0.03;
+    const rf = this.ctx.createBiquadFilter();
+    rf.type = 'lowpass'; rf.frequency.value = 500;
+    riser.connect(rf); rf.connect(rg); rg.connect(this.analyser);
+    riser.start();
+    this.bgmNodes.push(riser, rg, rf, padGain, filter);
+    this.currentBgm = 'final';
+  }
+
+  // ── SFX: Deal Fanfare — triumphant orchestral ──
+  playDealFanfare() {
+    this.init(); this.resume(); this.stopBgm();
+    const t = this.ctx.currentTime;
+    [[261.63,329.63,392,0],[349.23,440,523.25,0.35],[392,493.88,587.33,0.7],[523.25,659.25,783.99,1.05]].forEach(c => {
+      [c[0],c[1],c[2]].forEach(freq => {
+        const osc = this.ctx.createOscillator();
+        const osc2 = this.ctx.createOscillator();
+        const g = this.ctx.createGain();
+        osc.type = 'sawtooth'; osc.frequency.value = freq;
+        osc2.type = 'triangle'; osc2.frequency.value = freq;
+        const st = t + c[3];
+        g.gain.setValueAtTime(0, st);
+        g.gain.linearRampToValueAtTime(0.1, st + 0.03);
+        g.gain.setValueAtTime(0.1, st + 0.2);
+        g.gain.exponentialRampToValueAtTime(0.001, st + 0.5);
+        const f = this.ctx.createBiquadFilter();
+        f.type = 'lowpass'; f.frequency.value = 2500;
+        osc.connect(f); osc2.connect(f); f.connect(g); g.connect(this.analyser);
+        osc.start(st); osc.stop(st + 0.55);
+        osc2.start(st); osc2.stop(st + 0.55);
+      });
+    });
+    [1046.50, 1318.51, 1567.98, 2093.0, 2637.02].forEach((freq, i) => {
+      const osc = this.ctx.createOscillator();
+      const g = this.ctx.createGain();
+      osc.type = 'sine'; osc.frequency.value = freq;
+      const st = t + 1.5 + i * 0.07;
+      g.gain.setValueAtTime(0, st);
+      g.gain.linearRampToValueAtTime(0.07, st + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.001, st + 0.5);
+      osc.connect(g); g.connect(this.analyser);
+      osc.start(st); osc.stop(st + 0.55);
+    });
+    this._noise(0.06, 1.5, t + 1.0);
+  }
+
+  // ── SFX: No Deal — dramatic descending sting ──
+  playNoDeal() {
+    this.init(); this.resume();
+    const t = this.ctx.currentTime;
+    const osc = this.ctx.createOscillator();
+    const osc2 = this.ctx.createOscillator();
+    const g = this.ctx.createGain();
+    const f = this.ctx.createBiquadFilter();
+    f.type = 'lowpass'; f.frequency.value = 1500; f.Q.value = 2;
+    osc.type = 'sawtooth'; osc2.type = 'square';
+    osc.frequency.setValueAtTime(440, t);
+    osc.frequency.linearRampToValueAtTime(350, t + 0.15);
+    osc.frequency.exponentialRampToValueAtTime(150, t + 0.6);
+    osc2.frequency.setValueAtTime(440, t);
+    osc2.frequency.linearRampToValueAtTime(220, t + 0.5);
+    g.gain.setValueAtTime(0.15, t);
+    g.gain.setValueAtTime(0.15, t + 0.3);
+    g.gain.exponentialRampToValueAtTime(0.001, t + 0.7);
+    osc.connect(f); osc2.connect(f); f.connect(g); g.connect(this.analyser);
+    osc.start(t); osc.stop(t + 0.75);
+    osc2.start(t); osc2.stop(t + 0.75);
+    const boom = this.ctx.createOscillator();
+    const bg = this.ctx.createGain();
+    boom.type = 'sine';
+    boom.frequency.setValueAtTime(80, t + 0.1);
+    boom.frequency.exponentialRampToValueAtTime(30, t + 0.7);
+    bg.gain.setValueAtTime(0.2, t + 0.1);
+    bg.gain.exponentialRampToValueAtTime(0.001, t + 0.8);
+    boom.connect(bg); bg.connect(this.analyser);
+    boom.start(t + 0.1); boom.stop(t + 0.85);
+    [130.81, 155.56, 196.0].forEach(freq => {
+      const o = this.ctx.createOscillator();
+      const gg = this.ctx.createGain();
+      o.type = 'triangle'; o.frequency.value = freq;
+      gg.gain.setValueAtTime(0.06, t);
+      gg.gain.exponentialRampToValueAtTime(0.001, t + 1.0);
+      o.connect(gg); gg.connect(this.analyser);
+      o.start(t); o.stop(t + 1.1);
+    });
+  }
+
+  // ── SFX: Game Over — funeral march ──
+  playGameOver() {
+    this.init(); this.resume(); this.stopBgm();
+    const t = this.ctx.currentTime;
+    [{f:392,d:0},{f:349.23,d:0.5},{f:293.66,d:1},{f:261.63,d:1.5}].forEach(n => {
+      const osc = this.ctx.createOscillator();
+      const osc2 = this.ctx.createOscillator();
+      const g = this.ctx.createGain();
+      const f = this.ctx.createBiquadFilter();
+      f.type = 'lowpass'; f.frequency.value = 1200;
+      osc.type = 'triangle'; osc.frequency.value = n.f;
+      osc2.type = 'sawtooth'; osc2.frequency.value = n.f / 2;
+      const st = t + n.d;
+      g.gain.setValueAtTime(0, st);
+      g.gain.linearRampToValueAtTime(0.1, st + 0.04);
+      g.gain.setValueAtTime(0.1, st + 0.3);
+      g.gain.exponentialRampToValueAtTime(0.001, st + 0.6);
+      osc.connect(f); osc2.connect(f); f.connect(g); g.connect(this.analyser);
+      osc.start(st); osc.stop(st + 0.65);
+      osc2.start(st); osc2.stop(st + 0.65);
+    });
+    const rumble = this.ctx.createOscillator();
+    const rg = this.ctx.createGain();
+    rumble.type = 'sine';
+    rumble.frequency.setValueAtTime(50, t + 2.0);
+    rumble.frequency.exponentialRampToValueAtTime(25, t + 3.0);
+    rg.gain.setValueAtTime(0.15, t + 2.0);
+    rg.gain.exponentialRampToValueAtTime(0.001, t + 3.0);
+    rumble.connect(rg); rg.connect(this.analyser);
+    rumble.start(t + 2.0); rumble.stop(t + 3.1);
+  }
+
+  // ── SFX: Select — bright ascending chime ──
+  playSelect() {
+    this.init(); this.resume();
+    const t = this.ctx.currentTime;
+    [783.99, 987.77, 1174.66].forEach((freq, i) => {
+      const st = t + i * 0.07;
+      const osc = this.ctx.createOscillator();
+      const osc2 = this.ctx.createOscillator();
+      const g = this.ctx.createGain();
+      osc.type = 'sine'; osc.frequency.value = freq;
+      osc2.type = 'triangle'; osc2.frequency.value = freq * 2;
+      g.gain.setValueAtTime(0, st);
+      g.gain.linearRampToValueAtTime(0.15, st + 0.02);
+      g.gain.setValueAtTime(0.15, st + 0.08);
+      g.gain.exponentialRampToValueAtTime(0.001, st + 0.35);
+      osc.connect(g); osc2.connect(g); g.connect(this.analyser);
+      osc.start(st); osc.stop(st + 0.4);
+      osc2.start(st); osc.stop(st + 0.4);
+    });
+    const sparkle = this.ctx.createOscillator();
+    const sg = this.ctx.createGain();
+    sparkle.type = 'sine';
+    sparkle.frequency.setValueAtTime(2093, t + 0.22);
+    sparkle.frequency.exponentialRampToValueAtTime(1568, t + 0.6);
+    sg.gain.setValueAtTime(0, t + 0.22);
+    sg.gain.linearRampToValueAtTime(0.06, t + 0.25);
+    sg.gain.exponentialRampToValueAtTime(0.001, t + 0.65);
+    sparkle.connect(sg); sg.connect(this.analyser);
+    sparkle.start(t + 0.22); sparkle.stop(t + 0.7);
+  }
+
+  // ── SFX: Haggle — question tone + ka-ching ──
+  playHaggle() {
+    this.init(); this.resume();
+    const t = this.ctx.currentTime;
+    [440, 554.37, 659.25].forEach((freq, i) => {
+      const osc = this.ctx.createOscillator();
+      const g = this.ctx.createGain();
+      osc.type = 'sine'; osc.frequency.value = freq;
+      const st = t + i * 0.1;
+      g.gain.setValueAtTime(0, st);
+      g.gain.linearRampToValueAtTime(0.08, st + 0.03);
+      g.gain.setValueAtTime(0.08, st + 0.08);
+      g.gain.exponentialRampToValueAtTime(0.001, st + 0.25);
+      osc.connect(g); g.connect(this.analyser);
+      osc.start(st); osc.stop(st + 0.3);
+    });
+    const sparkleT = t + 0.35;
+    [1760, 2637.02].forEach((freq, i) => {
+      const osc = this.ctx.createOscillator();
+      const g = this.ctx.createGain();
+      osc.type = 'sine'; osc.frequency.value = freq;
+      const st = sparkleT + i * 0.06;
+      g.gain.setValueAtTime(0, st);
+      g.gain.linearRampToValueAtTime(0.05, st + 0.01);
+      g.gain.exponentialRampToValueAtTime(0.001, st + 0.2);
+      osc.connect(g); g.connect(this.analyser);
+      osc.start(st); osc.stop(st + 0.25);
+    });
+  }
+
+  stopBgm() {
+    if (this.heartbeatInterval) { clearInterval(this.heartbeatInterval); this.heartbeatInterval = null; }
+    this.bgmIntervals.forEach(id => clearInterval(id));
+    this.bgmIntervals = [];
+    this.bgmNodes.forEach(n => { try { n.stop ? n.stop() : n.disconnect(); } catch(e) {} });
+    this.bgmNodes = [];
+    this.currentBgm = null;
+  }
+
+  transitionTo(mood) {
+    if (this.currentBgm === mood) return;
+    this.stopBgm();
+    switch (mood) {
+      case 'tension': this.startBgmTension(); break;
+      case 'banker':  this.playBankerCall(); break;
+      case 'final':   this.startBgmFinal(); break;
+    }
+  }
+
+  // ── SFX: Deal Press — solid thud ──
+  playDealPress() {
+    this.init(); this.resume();
+    const t = this.ctx.currentTime;
+    const osc = this.ctx.createOscillator();
+    const g = this.ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(100, t);
+    osc.frequency.exponentialRampToValueAtTime(40, t + 0.15);
+    g.gain.setValueAtTime(0.3, t);
+    g.gain.exponentialRampToValueAtTime(0.001, t + 0.25);
+    osc.connect(g); g.connect(this.analyser);
+    osc.start(t); osc.stop(t + 0.3);
+    this._noise(0.1, 0.03, t);
+  }
+
+  // ── Voice: speak with dramatic stinger ──
+  speak(text) {
+    this.init(); this.resume();
+    const t = this.ctx.currentTime;
+    [330, 220].forEach((freq, i) => {
+      const osc = this.ctx.createOscillator();
+      const g = this.ctx.createGain();
+      osc.type = 'sawtooth'; osc.frequency.value = freq;
+      const st = t + i * 0.08;
+      g.gain.setValueAtTime(0.15, st);
+      g.gain.exponentialRampToValueAtTime(0.001, st + 0.15);
+      const f = this.ctx.createBiquadFilter();
+      f.type = 'lowpass'; f.frequency.value = 1500;
+      osc.connect(f); f.connect(g); g.connect(this.analyser);
+      osc.start(st); osc.stop(st + 0.2);
+    });
+    const doSpeak = () => {
+      speechSynthesis.cancel();
+      const u = new SpeechSynthesisUtterance(text);
+      u.rate = 0.85; u.pitch = 0.65;
+      u.volume = this.muted ? 0 : 1;
+      const voices = speechSynthesis.getVoices();
+      const pick = voices.find(v => /en.*(male|daniel|david|james|google)/i.test(v.name))
+                || voices.find(v => v.lang.startsWith('en')) || voices[0];
+      if (pick) u.voice = pick;
+      speechSynthesis.speak(u);
+    };
+    setTimeout(doSpeak, 180);
+  }
+
+  startVisualizer() {
+    const viz = document.getElementById('audioViz');
+    if (!viz) return;
+    setInterval(() => {
+      if (!this.analyser || this.muted) { viz.classList.remove('active'); return; }
+      const data = new Uint8Array(this.analyser.frequencyBinCount);
+      this.analyser.getByteFrequencyData(data);
+      viz.classList.toggle('active', data.reduce((s,v)=>s+v,0)/data.length > 5);
+    }, 200);
+  }
+}
+
+const audio = new AudioEngine();
+
+function toggleSound() {
+  audio.init();
+  const muted = audio.toggleMute();
+  const btn = document.getElementById('soundToggle');
+  btn.textContent = muted ? '🔇' : '🔊';
+  btn.classList.toggle('muted', muted);
+  if (!muted && state.phase !== 'end') {
+    if (state.phase === 'offer' || state.phase === 'final') audio.transitionTo('banker');
+    else if (state.phase === 'open') audio.transitionTo('tension');
+  }
+}
+
+// ════════════════════════════════════════
+// CONSTANTS
+// ════════════════════════════════════════
+const PRIZES = [
+  0.01, 1, 5, 10, 25, 50, 75, 100, 200, 300,
+  400, 500, 750, 1000, 5000, 10000, 25000, 50000,
+  75000, 100000, 200000, 300000, 400000, 500000,
+  750000, 1000000
+];
+const ROUNDS = [6, 5, 4, 3, 2]; // after these, 1 per round
+const STORAGE_KEY = 'deal_or_no_deal_save';
+
+// ════════════════════════════════════════
+// STATE
+// ════════════════════════════════════════
+let state = null;
+
+function freshState() {
+  // Shuffle prizes into cases
+  const shuffled = [...PRIZES].sort(() => Math.random() - 0.5);
+  const casePrizes = {};
+  for (let i = 1; i <= 26; i++) casePrizes[i] = shuffled[i - 1];
+  return {
+    casePrizes,
+    myCase: null,
+    opened: {},       // caseNum -> prize
+    round: 0,         // 0 = not started, 1-6+ = opening rounds
+    openedThisRound: 0,
+    bankerOffer: null,
+    phase: 'select',  // select | open | offer | final | end
+    dealAmount: null,
+    finalCase: null,   // the last non-player case
+    history: [],
+    haggleUsed: false,
+  };
+}
+
+function save() { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); }
+function load() {
+  try {
+    const d = JSON.parse(localStorage.getItem(STORAGE_KEY));
+    if (d && d.casePrizes) return d;
+  } catch(e) {}
+  return null;
+}
+
+// ════════════════════════════════════════
+// HELPERS
+// ════════════════════════════════════════
+function fmt(n) {
+  if (n >= 1000000) return '$' + (n / 1000000).toFixed(n % 1000000 === 0 ? 0 : 2) + 'M';
+  if (n >= 1000) return '$' + n.toLocaleString('en-US', { maximumFractionDigits: 0 });
+  if (n < 1) return '$' + n.toFixed(2);
+  return '$' + n.toLocaleString('en-US', { maximumFractionDigits: 2 });
+}
+
+function fmtFull(n) {
+  if (n < 1) return '$' + n.toFixed(2);
+  return '$' + n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+}
+
+function getRemainingPrizes() {
+  const opened = new Set(Object.values(state.opened));
+  return PRIZES.filter(p => !opened.has(p));
+}
+
+function getRemainingCases() {
+  const arr = [];
+  for (let i = 1; i <= 26; i++) {
+    if (!state.opened[i] && i !== state.myCase) arr.push(i);
+  }
+  return arr;
+}
+
+function getExpectedValue() {
+  const rem = getRemainingPrizes();
+  if (rem.length === 0) return 0;
+  return rem.reduce((s, v) => s + v, 0) / rem.length;
+}
+
+function casesToOpenThisRound() {
+  if (state.round <= ROUNDS.length) return ROUNDS[state.round - 1];
+  return 1;
+}
+
+function allCasesDone() {
+  return getRemainingCases().length === 0;
+}
+
+function isFinalTwo() {
+  return getRemainingCases().length === 1 && state.myCase !== null;
+}
+
+// ════════════════════════════════════════
+// RENDERING
+// ════════════════════════════════════════
+function renderPrizeList() {
+  const container = document.getElementById('prizeItems');
+  const openedPrizes = new Set(Object.values(state.opened));
+  // Sort descending
+  const sorted = [...PRIZES].sort((a, b) => b - a);
+  container.innerHTML = sorted.map(p => {
+    const eliminated = openedPrizes.has(p);
+    let cls = 'prize-item';
+    if (eliminated) cls += ' eliminated';
+    else if (p >= 100000) cls += ' high';
+    else if (p >= 1000) cls += ' mid';
+    else cls += ' low';
+    // Find which case had this prize (if opened)
+    let caseLabel = '';
+    if (eliminated) {
+      for (const [c, v] of Object.entries(state.opened)) {
+        if (v === p) { caseLabel = `<span class="pi-case">#${c}</span>`; break; }
+      }
+    }
+    return `<div class="${cls}"><span class="pi-val">${fmt(p)}</span>${caseLabel}</div>`;
+  }).join('');
+}
+
+function renderCases() {
+  const grid = document.getElementById('casesGrid');
+  let html = '';
+  for (let i = 1; i <= 26; i++) {
+    let cls = 'case-btn';
+    const isOpened = !!state.opened[i];
+    const isMine = i === state.myCase;
+    const isDisabled = state.phase === 'select' ? false :
+                       (isOpened || isMine);
+
+    if (isOpened) cls += ' opened';
+    if (isMine) cls += ' mine';
+    if (isDisabled && !isOpened) cls += ' disabled';
+
+    const prize = isOpened ? fmt(state.opened[i]) : '';
+    const caseLabel = isMine && !isOpened ? '★' : i;
+    html += `<div class="${cls}" data-case="${i}" onclick="clickCase(${i})">
+      <span class="case-num">${caseLabel}</span>
+      ${isOpened ? `<span class="case-prize">${prize}</span>` : ''}
+    </div>`;
+  }
+  grid.innerHTML = html;
+}
+
+function renderGameInfo() {
+  document.getElementById('roundLabel').textContent =
+    state.phase === 'select' ? '选择阶段' :
+    state.phase === 'end' ? '游戏结束' :
+    `第 ${state.round} 轮`;
+
+  const need = casesToOpenThisRound();
+  const left = need - state.openedThisRound;
+
+  let detail = '';
+  if (state.phase === 'select') detail = '点击一个箱子作为你的私人宝箱';
+  else if (state.phase === 'end') detail = '';
+  else if (state.phase === 'offer') detail = '等待银行家报价…';
+  else if (state.phase === 'final') detail = '最后抉择时刻！';
+  else detail = `本轮还需开 <span class="round-badge"><span class="badge-count">${left}</span></span> 个箱子（剩余 ${getRemainingCases().length} 个可选）`;
+  document.getElementById('roundDetail').innerHTML = detail;
+
+  const pl = document.getElementById('phaseLabel');
+  pl.className = 'phase-label ' + (
+    state.phase === 'select' ? 'phase-select' :
+    state.phase === 'end' ? 'phase-end' :
+    state.phase === 'final' ? 'phase-final' : 'phase-open'
+  );
+  pl.textContent =
+    state.phase === 'select' ? '选箱' :
+    state.phase === 'open' ? '开箱' :
+    state.phase === 'offer' ? '银行报价' :
+    state.phase === 'final' ? '最终抉择' : '结束';
+
+  // My case display
+  const mcd = document.getElementById('myCaseDisplay');
+  if (state.myCase && state.phase !== 'end') {
+    mcd.style.display = '';
+    document.getElementById('myCaseNumber').textContent = '#' + state.myCase;
+  } else {
+    mcd.style.display = 'none';
+  }
+}
+
+function renderBanker() {
+  const box = document.getElementById('bankerBox');
+  if (state.phase !== 'offer' && state.phase !== 'final') {
+    box.style.display = 'none';
+    return;
+  }
+  box.style.display = '';
+  document.getElementById('offerAmount').textContent = fmtFull(state.bankerOffer);
+  const ev = getExpectedValue();
+  document.getElementById('evValue').textContent = fmtFull(ev);
+  const disc = ev > 0 ? ((1 - state.bankerOffer / ev) * 100).toFixed(1) : 0;
+  document.getElementById('discountPct').textContent = disc + '%';
+}
+
+function renderActions() {
+  const container = document.getElementById('actionBtns');
+  let html = '';
+
+  if (state.phase === 'offer') {
+    html = `
+      <button class="btn btn-deal" onclick="doDeal()">✅ Deal（成交）</button>
+      <button class="btn btn-nodeal" onclick="doNoDeal()">❌ No Deal（拒绝）</button>
+      <button class="btn btn-haggle" onclick="doHaggle()">💬 议价还价</button>
+    `;
+  } else if (state.phase === 'final') {
+    html = `
+      <button class="btn btn-take" onclick="doFinalTake()">💰 拿走银行最终报价 ${fmt(state.bankerOffer)}</button>
+      <button class="btn btn-switch" onclick="doFinalOpen()">📦 打开自己的箱子</button>
+    `;
+  } else if (state.phase === 'end') {
+    html = `<button class="btn btn-deal new-game-btn" onclick="newGame()">🔄 新游戏</button>`;
+  } else if (state.phase === 'open' && state.haggleUsed === false && state.round >= 2) {
+    // Allow mid-round haggle after round 1
+    html = `<button class="btn btn-haggle" onclick="doHaggle()" style="font-size:0.85rem;padding:10px;">💬 提前议价</button>`;
+  }
+
+  container.innerHTML = html;
+}
+
+function renderResult() {
+  const box = document.getElementById('resultBox');
+  if (state.phase !== 'end') { box.style.display = 'none'; return; }
+  box.style.display = '';
+
+  const myPrize = state.casePrizes[state.myCase];
+  const won = state.dealAmount !== null ? state.dealAmount : myPrize;
+  const diff = won - myPrize;
+  const better = diff >= 0;
+
+  let html = `
+    <div class="result-row"><span class="label">你的箱子</span><span class="val">#${state.myCase}</span></div>
+    <div class="result-row"><span class="label">箱内金额</span><span class="val">${fmtFull(myPrize)}</span></div>
+    <div class="result-row"><span class="label">成交金额</span><span class="val ${better ? 'win' : 'lose'}">${state.dealAmount !== null ? fmtFull(state.dealAmount) : '（开箱）'}</span></div>
+    <div class="result-row"><span class="label">差额</span><span class="val ${better ? 'win' : 'lose'}">${diff > 0 ? '+' : ''}${fmtFull(diff)}</span></div>
+  `;
+
+  // Show all remaining unopened amounts
+  const remaining = getRemainingPrizes().sort((a, b) => b - a);
+  if (remaining.length > 0) {
+    html += `<div style="margin-top:10px;padding-top:8px;border-top:1px solid rgba(255,255,255,0.1)">`;
+    html += `<div style="font-size:0.8rem;color:var(--text-dim);margin-bottom:6px">场上剩余未开金额：</div>`;
+    html += remaining.map(p =>
+      `<div style="font-size:0.8rem;${p === myPrize ? 'color:var(--gold);font-weight:700' : 'color:var(--text-dim)'}">${fmtFull(p)}${p === myPrize ? ' ← 你的箱子' : ''}</div>`
+    ).join('');
+    html += `</div>`;
+  }
+
+  document.getElementById('resultContent').innerHTML = html;
+}
+
+function render() {
+  renderPrizeList();
+  renderCases();
+  renderGameInfo();
+  renderBanker();
+  renderActions();
+  renderResult();
+}
+
+// ════════════════════════════════════════
+// GAME LOGIC
+// ════════════════════════════════════════
+function clickCase(n) {
+  if (state.phase === 'select') {
+    selectCase(n);
+  } else if (state.phase === 'open') {
+    openCase(n);
+  }
+}
+
+function selectCase(n) {
+  state.myCase = n;
+  state.round = 1;
+  state.openedThisRound = 0;
+  state.phase = 'open';
+  state.haggleUsed = false;
+  audio.playSelect();
+  setTimeout(() => audio.transitionTo('tension'), 600);
+  msg(`你选择了 <b>#${n}</b> 号箱子作为私人宝箱！第 1 轮：请开 6 个箱子`);
+  save(); render();
+}
+
+function openCase(n) {
+  if (n === state.myCase) return msg('⚠️ 这是你的私人箱子，不能打开！');
+  if (state.opened[n]) return;
+
+  const prize = state.casePrizes[n];
+  state.opened[n] = prize;
+  state.openedThisRound++;
+
+  // Audio: click + reveal + conditional prize sound
+  audio.playCaseClick();
+  setTimeout(() => {
+    audio.playCaseReveal();
+    if (prize >= 100000) setTimeout(() => audio.playBigMoney(), 400);
+    else if (prize >= 1000) setTimeout(() => audio.playMidMoney(), 400);
+    else if (prize < 100) setTimeout(() => audio.playLowMoney(), 400);
+  }, 200);
+
+  // Animate
+  const el = document.querySelector(`[data-case="${n}"]`);
+  if (el) { el.classList.add('case-opening'); setTimeout(() => el.classList.remove('case-opening'), 600); }
+
+  const need = casesToOpenThisRound();
+  const left = need - state.openedThisRound;
+
+  msg(`📦 #${n} 号箱子：${fmtFull(prize)}${left > 0 ? ` · 还需开 ${left} 个` : ''}`);
+
+  // Check if round is complete
+  if (state.openedThisRound >= need) {
+    // Round done → banker offer
+    setTimeout(() => {
+      generateBankerOffer();
+      save(); render();
+    }, 800);
+    save(); render();
+    return;
+  }
+
+  save(); render();
+}
+
+function roundOffer(n) {
+  if (n >= 1000000) return Math.round(n / 100000) * 100000;
+  if (n >= 100000) return Math.round(n / 10000) * 10000;
+  if (n >= 10000) return Math.round(n / 1000) * 1000;
+  if (n >= 1000) return Math.round(n / 100) * 100;
+  if (n >= 100) return Math.round(n / 10) * 10;
+  if (n >= 1) return Math.round(n);
+  return Math.round(n * 100) / 100;
+}
+
+function generateBankerOffer() {
+  const ev = getExpectedValue();
+  const remaining = getRemainingCases();
+  const turn = state.round;
+
+  // Progressive factor: early game stingy, late game generous
+  let factor;
+  if (turn < 3) {
+    factor = 0.3 + (0.2 * (turn / 3));       // 30% → 50%
+  } else if (turn < 6) {
+    factor = 0.5 + (0.2 * ((turn - 3) / 3)); // 50% → 70%
+  } else {
+    factor = 0.7 + (0.2 * ((turn - 6) / 3)); // 70% → 90%
+  }
+
+  // Small random variance: -2% to +10%
+  factor *= 1 + (Math.random() * 0.12 - 0.02);
+
+  let offer = ev * factor;
+
+  // Few cases left → be more generous
+  if (remaining.length <= 3) offer = ev * (0.7 + Math.random() * 0.2);
+
+  // Cap at max remaining prize
+  const maxPrize = Math.max(...getRemainingPrizes());
+  offer = Math.min(offer, maxPrize);
+
+  // Round to clean numbers
+  offer = roundOffer(offer);
+  if (offer < 1) offer = Math.round(offer * 100) / 100;
+
+  state.bankerOffer = offer;
+  state.haggleUsed = false;
+
+  // Audio: banker call
+  audio.transitionTo('banker');
+
+  // Check final two
+  if (isFinalTwo()) {
+    state.phase = 'final';
+    state.finalCase = remaining[0];
+    audio.transitionTo('final');
+    msg(`📞 银行家最终报价：<b>${fmtFull(offer)}</b>！最后抉择：拿钱走人，还是打开自己的箱子？`);
+  } else {
+    state.phase = 'offer';
+    msg(`📞 银行家来电：<b>${fmtFull(offer)}</b> · Deal or No Deal？`);
+  }
+}
+
+// ── Actions ──
+function doDeal() {
+  state.dealAmount = state.bankerOffer;
+  state.phase = 'end';
+  audio.playDealPress();
+  setTimeout(() => { audio.playDealFanfare(); audio.speak('Deal!'); }, 300);
+  msg(`🎉 你成交了！获得 <b>${fmtFull(state.bankerOffer)}</b>！`);
+  confetti();
+  save(); render();
+}
+
+function doNoDeal() {
+  audio.playNoDeal();
+  audio.speak('No Deal!');
+  state.round++;
+  state.openedThisRound = 0;
+  state.phase = 'open';
+  const need = casesToOpenThisRound();
+  setTimeout(() => audio.transitionTo('tension'), 500);
+  msg(`❌ 拒绝报价！第 ${state.round} 轮：请开 ${need} 个箱子`);
+  save(); render();
+}
+
+function doHaggle() {
+  if (state.haggleUsed) return msg('⚠️ 本轮已经议过价了');
+  showModal(
+    '💬 议价还价',
+    `当前银行报价：<b>${fmtFull(state.bankerOffer)}</b><br>输入你的心理价位，银行家会考虑加价：`,
+    '输入你的报价',
+    (val) => {
+      const playerAsk = parseFloat(val.replace(/[$,]/g, ''));
+      if (isNaN(playerAsk) || playerAsk <= 0) return msg('⚠️ 请输入有效金额');
+      if (playerAsk <= state.bankerOffer) {
+        // Player asks less than offer — just give them the offer
+        msg(`💡 你的报价低于银行家已有报价，直接用 ${fmtFull(state.bankerOffer)} 吧！`);
+        return;
+      }
+      // Banker counter: midpoint between offer and player ask, with some randomness
+      const midpoint = (state.bankerOffer + playerAsk) / 2;
+      const jitter = (Math.random() - 0.5) * (playerAsk - state.bankerOffer) * 0.3;
+      let newOffer = Math.round((midpoint + jitter) * 100) / 100;
+      // Cap: can't exceed 90% of EV
+      const ev = getExpectedValue();
+      if (newOffer > ev * 0.9) newOffer = Math.round(ev * 0.9 * 100) / 100;
+      if (newOffer <= state.bankerOffer) newOffer = state.bankerOffer + Math.round(Math.random() * 1000);
+
+      state.bankerOffer = newOffer;
+      state.haggleUsed = true;
+      audio.playHaggle();
+      msg(`🏦 银行家考虑后… 新报价：<b>${fmtFull(newOffer)}</b> · Deal or No Deal？`);
+      save(); render();
+    }
+  );
+}
+
+function doFinalTake() {
+  state.dealAmount = state.bankerOffer;
+  state.phase = 'end';
+  audio.playDealPress();
+  setTimeout(() => { audio.playDealFanfare(); audio.speak('Deal!'); }, 300);
+  msg(`💰 你拿走了银行家最终报价 <b>${fmtFull(state.bankerOffer)}</b>！`);
+  confetti();
+  save(); render();
+}
+
+function doFinalOpen() {
+  const myPrize = state.casePrizes[state.myCase];
+  state.dealAmount = null;
+  state.phase = 'end';
+  audio.playCaseReveal();
+  audio.speak('No Deal!');
+  if (myPrize >= 100000) { setTimeout(() => { audio.playBigMoney(); audio.playDealFanfare(); }, 600); confetti(); }
+  else { setTimeout(() => audio.playGameOver(), 600); }
+  msg(`📦 你打开了自己的箱子：<b>${fmtFull(myPrize)}</b>！`);
+  save(); render();
+}
+
+// ── Modal ──
+function showModal(title, msg, placeholder, onConfirm) {
+  document.getElementById('modalTitle').innerHTML = title;
+  document.getElementById('modalMsg').innerHTML = msg;
+  const input = document.getElementById('modalInput');
+  input.value = '';
+  input.placeholder = placeholder;
+  document.getElementById('modalOverlay').classList.add('active');
+  input.focus();
+
+  document.getElementById('modalBtns').innerHTML = `
+    <button class="btn btn-deal" id="modalOk">确定</button>
+    <button class="btn btn-nodeal" id="modalCancel">取消</button>
+  `;
+  document.getElementById('modalOk').onclick = () => {
+    document.getElementById('modalOverlay').classList.remove('active');
+    onConfirm(input.value);
+  };
+  document.getElementById('modalCancel').onclick = () => {
+    document.getElementById('modalOverlay').classList.remove('active');
+  };
+  input.onkeydown = (e) => {
+    if (e.key === 'Enter') {
+      document.getElementById('modalOverlay').classList.remove('active');
+      onConfirm(input.value);
+    }
+  };
+}
+
+// ── Messages ──
+function msg(html) {
+  document.getElementById('msgBar').innerHTML = html;
+}
+
+// ── Confetti ──
+function confetti() {
+  const colors = ['#ffd700', '#e63946', '#2ecc71', '#3498db', '#9b59b6', '#fff'];
+  for (let i = 0; i < 60; i++) {
+    const el = document.createElement('div');
+    el.className = 'confetti-piece';
+    el.style.left = Math.random() * 100 + 'vw';
+    el.style.top = '-20px';
+    el.style.background = colors[Math.floor(Math.random() * colors.length)];
+    el.style.animationDelay = Math.random() * 2 + 's';
+    el.style.animationDuration = (2 + Math.random() * 2) + 's';
+    el.style.borderRadius = Math.random() > 0.5 ? '50%' : '0';
+    el.style.width = (6 + Math.random() * 8) + 'px';
+    el.style.height = (6 + Math.random() * 8) + 'px';
+    document.body.appendChild(el);
+    setTimeout(() => el.remove(), 5000);
+  }
+}
+
+// ── New Game ──
+function newGame() {
+  audio.stopBgm();
+  state = freshState();
+  save();
+  msg('请选择你的幸运宝箱（1–26号）');
+  render();
+}
+
+// ════════════════════════════════════════
+// INIT
+// ════════════════════════════════════════
+state = load() || freshState();
+render();
+
+// Restore message based on phase & start BGM on first interaction
+let audioStarted = false;
+document.addEventListener('click', function startAudioOnce() {
+  if (!audioStarted) {
+    audioStarted = true;
+    audio.init();
+    if (state.phase === 'open') audio.transitionTo('tension');
+    else if (state.phase === 'offer' || state.phase === 'final') audio.transitionTo('banker');
+  }
+}, { once: false });
+
+if (state.phase === 'open') {
+  const need = casesToOpenThisRound();
+  const left = need - state.openedThisRound;
+  msg(`第 ${state.round} 轮：还需开 ${left} 个箱子`);
+} else if (state.phase === 'offer') {
+  msg(`📞 银行家报价：<b>${fmtFull(state.bankerOffer)}</b> · Deal or No Deal？`);
+} else if (state.phase === 'final') {
+  msg(`📞 最终报价：<b>${fmtFull(state.bankerOffer)}</b>！最后抉择！`);
+} else if (state.phase === 'end') {
+  msg('游戏结束');
+}
+</script>
+</body>
+</html>
